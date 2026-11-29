@@ -19,6 +19,11 @@ import DLMST.SpokeInst
 于是 `StepData` 的 `hret`／`hsub` 可以消去：只要把 `F₁` 取成 `nextForest`，这两条便无需假设。
 代价是 `hmsf`／`hlift` 变成对该前缀森林的陈述——在现在的驱动模型里没有「子调用返回」状态
 （B1），前缀森林是模型内唯一可见的「孩子森林」。这就是本批要记账的口径。
+
+**第 243 批废除**：本批原先的封装 `badFor_of_geomObligations_next`／
+`evidenceOn_of_geomObligations_next`／`card_U_le_number_bound_of_geomObligations_next` 已删除
+（与第 126 批同因：几何前提迫使全 `supported`，每边前提不可满足，见
+`VacAudit.geomObligations_next_unsupp_false`）。保留的是森林单调与 `nextForest` 本身。
 -/
 
 namespace DLMST
@@ -82,83 +87,6 @@ theorem hret_nextForest (R : DriverCall G P E₀ t) (e : E) :
   unfold nextForest
   rw [dite_eq_left (lt_of_le_of_lt hi i.isLt)]
   exact R.history_forest_mono (Fin.le_def.mpr hi)
-
-/-- **`hret`／`hsub` 消去后的几何化每边义务。** 孩子森林固定为 `nextForest`；前提只剩
-子实例的 `hmsf`／`hlift`（现在是关于 `nextForest` 的陈述）、`S`／`es` 的选择、`B b i ⊆ S`，
-以及几何三条。 -/
-theorem badFor_of_geomObligations_next (R : DriverCall G P E₀ t)
-    (hBfroz : ∀ b i j, R.B b i = R.B b j)
-    (hne : ∀ e ∈ E₀,
-      portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.src e) ≠
-        portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.dst e))
-    (hwu : ∀ e ∈ E₀,
-      G.weight (R.history.spoke (R.sched e).1 (R.sched e).2 (G.src e)) ≤ G.weight e)
-    (hwv : ∀ e ∈ E₀,
-      G.weight (R.history.spoke (R.sched e).1 (R.sched e).2 (G.dst e)) ≤ G.weight e)
-    (S : E → Finset E)
-    (hBS : ∀ e ∈ E₀, R.B (R.sched e).1 (R.sched e).2 ⊆ S e)
-    (es : E → List E)
-    (hmsf : ∀ e ∈ E₀, IsMSFOf G (S e) (nextForest R e))
-    (hlift : ∀ e ∈ E₀, LiftsLe G (R.history.spoke (R.sched e).1 (R.sched e).2) (S e) (G.weight e)
-      (portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.src e)) (es e)
-      (portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.dst e))) :
-    ∀ e ∈ E₀, ¬ supported G R.roundData.F e → R.history.badFor e (R.sched e) :=
-  badFor_of_geomObligations R hBfroz (nextForest R) hne hwu hwv
-    (fun e _ i hi => R.hret_nextForest e i hi) (fun e _ => R.nextForest_sub e) S hBS es hmsf hlift
-
-/-- **`EvidenceOn`，`hret`／`hsub` 已消去。** -/
-noncomputable def evidenceOn_of_geomObligations_next (R : DriverCall G P E₀ t)
-    (hBfroz : ∀ b i j, R.B b i = R.B b j)
-    (hne : ∀ e ∈ E₀,
-      portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.src e) ≠
-        portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.dst e))
-    (hwu : ∀ e ∈ E₀,
-      G.weight (R.history.spoke (R.sched e).1 (R.sched e).2 (G.src e)) ≤ G.weight e)
-    (hwv : ∀ e ∈ E₀,
-      G.weight (R.history.spoke (R.sched e).1 (R.sched e).2 (G.dst e)) ≤ G.weight e)
-    (S : E → Finset E)
-    (hBS : ∀ e ∈ E₀, R.B (R.sched e).1 (R.sched e).2 ⊆ S e)
-    (es : E → List E)
-    (hmsf : ∀ e ∈ E₀, IsMSFOf G (S e) (nextForest R e))
-    (hlift : ∀ e ∈ E₀, LiftsLe G (R.history.spoke (R.sched e).1 (R.sched e).2) (S e) (G.weight e)
-      (portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.src e)) (es e)
-      (portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.dst e)))
-    (e₀ : E) (hB : ∀ i j, R.B i j ⊆ E₀) (hP0 : 0 < P.card)
-    (hgood : ∀ H : History V E t, LegalOn (G := G) P E₀ e₀ H →
-      (H.lostOn E₀ R.sched : ℝ) * Real.log 2 ≤
-        (2 * Real.sqrt 2 + 4) * (t : ℝ) ^ 2 *
-            Real.sqrt ((E₀.card : ℝ) * (P.card : ℝ)) + 2 * (E₀.card : ℝ) / (t : ℝ)) :
-    EvidenceOn R :=
-  evidenceOn_of_good_schedule_badFor R e₀ hB hP0 hgood
-    (badFor_of_geomObligations_next R hBfroz hne hwu hwv S hBS es hmsf hlift)
-
-/-- **§3.5 数值界，`hret`／`hsub` 已消去。** -/
-theorem card_U_le_number_bound_of_geomObligations_next (R : DriverCall G P E₀ t)
-    (hBfroz : ∀ b i j, R.B b i = R.B b j)
-    (hne : ∀ e ∈ E₀,
-      portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.src e) ≠
-        portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.dst e))
-    (hwu : ∀ e ∈ E₀,
-      G.weight (R.history.spoke (R.sched e).1 (R.sched e).2 (G.src e)) ≤ G.weight e)
-    (hwv : ∀ e ∈ E₀,
-      G.weight (R.history.spoke (R.sched e).1 (R.sched e).2 (G.dst e)) ≤ G.weight e)
-    (S : E → Finset E)
-    (hBS : ∀ e ∈ E₀, R.B (R.sched e).1 (R.sched e).2 ⊆ S e)
-    (es : E → List E)
-    (hmsf : ∀ e ∈ E₀, IsMSFOf G (S e) (nextForest R e))
-    (hlift : ∀ e ∈ E₀, LiftsLe G (R.history.spoke (R.sched e).1 (R.sched e).2) (S e) (G.weight e)
-      (portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.src e)) (es e)
-      (portal G (R.history.spoke (R.sched e).1 (R.sched e).2) (G.dst e)))
-    (e₀ : E) (hB : ∀ i j, R.B i j ⊆ E₀) (hP0 : 0 < P.card) (ht : 2 ≤ t)
-    (hgood : ∀ H : History V E t, LegalOn (G := G) P E₀ e₀ H →
-      (H.lostOn E₀ R.sched : ℝ) * Real.log 2 ≤
-        (2 * Real.sqrt 2 + 4) * (t : ℝ) ^ 2 *
-            Real.sqrt ((E₀.card : ℝ) * (P.card : ℝ)) + 2 * (E₀.card : ℝ) / (t : ℝ)) :
-    ((R.roundData.toCall.U).card : ℝ) ≤
-      10 * (t : ℝ) ^ 2 * Real.sqrt ((E₀.card : ℝ) * (P.card : ℝ)) +
-        4 * (E₀.card : ℝ) / (t : ℝ) :=
-  card_U_le_number_bound_of_badFor R e₀ hB hP0 ht hgood
-    (badFor_of_geomObligations_next R hBfroz hne hwu hwv S hBS es hmsf hlift)
 
 end DriverCall
 

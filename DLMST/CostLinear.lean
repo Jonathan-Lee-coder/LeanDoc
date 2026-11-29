@@ -30,7 +30,8 @@ in `E₀.card` and a strong induction replaces the worst-case function.  This fi
 The display is taken as *data at each instance* — which is exactly what the paper asserts about its
 procedure ("run the same procedure on each child"), and is what `display_of_roundData_sampling`
 delivers for the root of any chain.  The caveat is worth stating plainly: in the paper the parameter
-`t_c = γ(d−c+1)³` depends on the *level*, and a Lean `Strategy` is a function of the instance alone,
+`t = γd³` is level-stamped (our chain index writes `t_c = γ(d−c+1)³`), and a Lean `Strategy` is a
+function of the instance alone,
 so a single strategy cannot use a level-dependent `t` while also being its own recursive callee.
 The depth-indexed reading is covered by the level-chain theorems (`Procedure.lean`'s
 `errors_levels_poly` etc.); this file covers the size-indexed reading, where each call re-derives

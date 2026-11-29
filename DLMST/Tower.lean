@@ -14,9 +14,17 @@ connection to the real, nested recursion is `conn_cGraphFlat_iff` / `isForest_*_
 `isMSFOf_cGraph_of_flat`, which lets the one-step §4 theorem (`contract_step_sound_and_small''`)
 be applied level by level.
 
-Main results: `four_pow_mul_lvlVerts_le` (`4^d · |verts| ≤ |P|` at every depth),
-`tower_sound` (an MSF at depth `d` splices to an MSF of the original instance) and
-`tower_small` (`4^(d+1) · |B| ≤ |P|` for an MSF at depth `d + 1`).
+Main results: `four_pow_mul_lvlVerts_le` (`4^d · |verts| ≤ |P|` at every depth), `tower_sound_bd`
+(an MSF at depth `d` splices to an MSF of the original instance, **bounded** activation), and
+`tower_msf_of_stop` / `tower_hact_of_lvl_conn` (the stopping route).
+
+**Abolished (第 243 批)**: the unbounded-activation versions `tower_sound`, `tower_small`,
+`tower_sound_conn(On)`, `tower_small_conn`, `tower_terminates(_card)`, `tower_sound_child`,
+`tower_terminates_child`, `lvlVerts_card_le_one` are **removed**.  Their hypothesis set is
+machine-proven inconsistent (`ContractStrategy.towerInputs_false`, via
+`activated_false_of_pos` and the measure `four_pow_mul_lvlVerts_le`); keeping them would record
+only a slice of the refutation.  The refutations remain; `lvlVerts_card_le_one`'s proof step was
+inlined into `activated_false_of_pos`.
 -/
 import DLMST.ContractSize
 
@@ -156,9 +164,11 @@ theorem lvlVerts_card_le {G : WGraph V E} {P : Finset V} {E₀ : Finset E} (d : 
   Finset.card_le_card (lvlVerts_subset d)
 
 /-- **The measure quarters at every depth.**  Two phases shrink the vertex set by a factor of
-four, level after level, so `4^d · |verts at depth d| ≤ |P|`. -/
+four, level after level, so `4^d · |verts at depth d| ≤ |P|`.  No `0 < |P|` is needed (the
+hypothesis set `hPE` + `hact` is satisfiable, e.g. at `P = ∅`), which keeps this lemma usable
+both in the refutation `activated_false_of_pos` and in the satisfiable bounded route. -/
 theorem four_pow_mul_lvlVerts_le {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (_hP : 0 < P.card)
+    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P)
     (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
       ∃ e ∈ lvlE G P E₀ d,
         leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
@@ -282,71 +292,11 @@ noncomputable def answer (G : WGraph V E) (P : Finset V) (E₀ : Finset E) :
   | 0, B => B
   | d + 1, B => answer G P E₀ d (lvlForest G P E₀ d ∪ B)
 
-/-- **§4 terminates at every depth, and the answer is an MSF of the original instance.**  If the
-level-`d` instance has an MSF `B` (on the ambient edge type), then splicing the level forests on
-the way down gives an MSF of `G[E₀]`. -/
-theorem tower_sound {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (B : Finset E) (hB : IsMSFOf (lvlGraph G P E₀ d) (lvlE G P E₀ d) B) :
-    IsMSFOf G E₀ (answer G P E₀ d B) ∧ 4 ^ d * (lvlVerts G P E₀ d).card ≤ P.card := by
-  induction d generalizing B with
-  | zero =>
-      refine ⟨hB, ?_⟩
-      simp [lvlVerts, lvlData]
-  | succ n ih =>
-      have hFS : lvlForest G P E₀ n = phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2 :=
-        lvlForest_eq_chain G P E₀ n
-      have hBsub : ∀ e ∈ B,
-          e ∈ crossE (lvlGraph G P E₀ n) (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2)
-            (lvlE G P E₀ n) := by
-        intro e he
-        have h1 : e ∈ lvlE G P E₀ (n + 1) := hB.1.2.1 he
-        rw [lvlE_succ, hFS] at h1
-        exact h1
-      set B' : Finset {e // e ∈ crossE (lvlGraph G P E₀ n)
-          (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2) (lvlE G P E₀ n)} :=
-        B.subtype (fun e => e ∈ crossE (lvlGraph G P E₀ n)
-          (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2) (lvlE G P E₀ n))
-        with hB'def
-      have himg : B'.image Subtype.val = B := by
-        rw [hB'def]
-        exact image_subtype_crossE (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2)
-          (lvlE G P E₀ n) hBsub
-      have hflat : IsMSFOf
-          (cGraphFlat (lvlGraph G P E₀ n) (lvlVerts G P E₀ n)
-            (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2))
-          (crossE (lvlGraph G P E₀ n) (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2)
-            (lvlE G P E₀ n))
-          (B'.image Subtype.val) := by
-        rw [himg]
-        rw [lvlGraph_succ, lvlE_succ, hFS] at hB
-        exact hB
-      have hchild : IsMSFOf
-          (cGraph (lvlGraph G P E₀ n) (lvlVerts G P E₀ n)
-            (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2) (lvlE G P E₀ n))
-          (Finset.univ : Finset
-            {e // e ∈ crossE (lvlGraph G P E₀ n)
-              (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n) 2) (lvlE G P E₀ n)}) B' :=
-        isMSFOf_cGraph_of_flat hflat
-      obtain ⟨hMSF, -, -⟩ :=
-        contract_step_sound_and_small'' (G := lvlGraph G P E₀ n) (P := lvlVerts G P E₀ n)
-          (E₀ := lvlE G P E₀ n) 2 (by norm_num)
-          (phaseChain (lvlGraph G P E₀ n) (lvlE G P E₀ n)) rfl (fun i => rfl)
-          (hact n) (lvl_hPE hPE n) hchild (lvlVerts_pos hP n)
-      have hMSF' : IsMSFOf (lvlGraph G P E₀ n) (lvlE G P E₀ n) (lvlForest G P E₀ n ∪ B) := by
-        rw [hFS, ← himg]
-        exact hMSF
-      exact ⟨(ih (lvlForest G P E₀ n ∪ B) hMSF').1,
-        four_pow_mul_lvlVerts_le hPE hP hact (n + 1)⟩
-
 /-- **The MSF half of the tower, activating only strictly above a stopping depth.**
 
 Once a level's instance has collapsed to at most one vertex there is no phase left to run, so an
 honest interface only needs the phase data *above* the level where the recursion stops.  This is
-the MSF half of `tower_sound` with that weaker hypothesis (the measure half genuinely needs the
+the MSF half of the (abolished) `tower_sound` with that weaker hypothesis (the measure half genuinely needs the
 phases at the bottom level and is not claimed here). -/
 theorem tower_sound_bd {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
     (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
@@ -408,23 +358,6 @@ theorem tower_sound_bd {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
         rw [hFS, ← himg]
         exact hMSF
       exact ih (Nat.le_of_succ_le hd) (lvlForest G P E₀ n ∪ B) hMSF'
-
-/-- **The edge count at depth `d + 1`.**  An MSF of the depth-`(d+1)` instance is a forest on the
-depth-`(d+1)` vertex set, so it has at most that many edges, and the measure quarters. -/
-theorem tower_small {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (B : Finset E)
-    (hB : IsMSFOf (lvlGraph G P E₀ (d + 1)) (lvlE G P E₀ (d + 1)) B) :
-    4 ^ (d + 1) * B.card ≤ P.card := by
-  have hBcard : B.card ≤ (lvlVerts G P E₀ (d + 1)).card :=
-    card_le_card_of_isForest_of_ends hB.1.1 fun e he =>
-      lvl_hPE hPE (d + 1) e (hB.1.2.1 he)
-  calc 4 ^ (d + 1) * B.card
-      ≤ 4 ^ (d + 1) * (lvlVerts G P E₀ (d + 1)).card := Nat.mul_le_mul_left _ hBcard
-    _ ≤ P.card := four_pow_mul_lvlVerts_le hPE hP hact (d + 1)
 
 /-! ## The telescopes
 
@@ -653,18 +586,6 @@ theorem lvl_connOn_of_root_conn {G : WGraph V E} {P : Finset V} {E₀ : Finset E
   | zero => intro u hu w hw; exact hconn u hu w hw
   | succ n ih => exact lvl_conn_succ hPE n ih
 
-/-- **§4 termination, with activation from instance-internal connectivity.** -/
-theorem tower_sound_connOn {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hconn : ∀ d : ℕ, ∀ u ∈ lvlVerts G P E₀ d, ∀ w ∈ lvlVerts G P E₀ d,
-      Conn (lvlGraph G P E₀ d) (lvlE G P E₀ d) u w)
-    (hc : ∀ (d i : ℕ), i < 2 →
-      2 ≤ compCountOn (lvlGraph G P E₀ d) (lvlVerts G P E₀ d)
-        (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i))
-    (d : ℕ) (B : Finset E) (hB : IsMSFOf (lvlGraph G P E₀ d) (lvlE G P E₀ d) B) :
-    IsMSFOf G E₀ (answer G P E₀ d B) ∧ 4 ^ d * (lvlVerts G P E₀ d).card ≤ P.card :=
-  tower_sound hPE hP (tower_hact_of_lvl_connOn G P E₀ hconn hc) d B hB
-
 /-- **Activation from root connectivity alone** (per-level component counts stay as data). -/
 theorem tower_hact_of_root_conn {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
     (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P)
@@ -677,33 +598,11 @@ theorem tower_hact_of_root_conn {G : WGraph V E} {P : Finset V} {E₀ : Finset E
         leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e :=
   tower_hact_of_lvl_connOn G P E₀ (lvl_connOn_of_root_conn hPE hconn) hc
 
-/-- **§4 termination, with activation derived.**  `tower_sound` with `hact` replaced by per-level
-connectivity and non-generation. -/
-theorem tower_sound_conn {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hconn : ∀ d : ℕ, ∀ u w : V, Conn (lvlGraph G P E₀ d) (lvlE G P E₀ d) u w)
-    (hc : ∀ (d i : ℕ), i < 2 →
-      2 ≤ compCount (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i))
-    (d : ℕ) (B : Finset E) (hB : IsMSFOf (lvlGraph G P E₀ d) (lvlE G P E₀ d) B) :
-    IsMSFOf G E₀ (answer G P E₀ d B) ∧ 4 ^ d * (lvlVerts G P E₀ d).card ≤ P.card :=
-  tower_sound hPE hP (tower_hact_of_lvl_conn G P E₀ hconn hc) d B hB
-
-/-- **The edge count at depth `d + 1`, with activation derived.** -/
-theorem tower_small_conn {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hconn : ∀ d : ℕ, ∀ u w : V, Conn (lvlGraph G P E₀ d) (lvlE G P E₀ d) u w)
-    (hc : ∀ (d i : ℕ), i < 2 →
-      2 ≤ compCount (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i))
-    (d : ℕ) (B : Finset E)
-    (hB : IsMSFOf (lvlGraph G P E₀ (d + 1)) (lvlE G P E₀ (d + 1)) B) :
-    4 ^ (d + 1) * B.card ≤ P.card :=
-  tower_small hPE hP (tower_hact_of_lvl_conn G P E₀ hconn hc) d B hB
-
 end Activation
 
 /-! ## The bottom of the tower
 
-`tower_sound` takes the deepest level's MSF as input.  At a depth where the level's vertex set has
+The (abolished) `tower_sound` took the deepest level's MSF as input.  At a depth where the level's vertex set has
 shrunk to a single vertex there is nothing left to choose: every level edge is a loop, so the empty
 forest is the level's MSF.  With `|P| ≤ 4^d` the measure forces exactly that, so §4 needs no bottom
 call at all — it terminates. -/
@@ -737,7 +636,7 @@ theorem isMSFOf_empty_of_card_le_one {G : WGraph V E} {P : Finset V} {E₀ : Fin
 
 /-- **§4 stops and is correct**: if the depth-`D` instance has collapsed to at most one vertex and
 the phases are activated at every level above `D`, then the spliced answer at depth `D` (with no
-bottom call) is an MSF of the original instance.  Unlike `tower_terminates`, the activation
+bottom call) is an MSF of the original instance.  Unlike the (abolished) `tower_terminates`, the activation
 assumption here is consistent: it never asks a collapsed level to produce an outgoing edge. -/
 theorem tower_msf_of_stop {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
     (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
@@ -762,43 +661,6 @@ theorem tower_msf_of_stop_card {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
   have h := tower_msf_of_stop hPE hP D hact hstop
   exact card_le_card_sub_one_of_isForest_of_ends (G := G) (F := answer G P E₀ D ∅) h.1.1
     (fun e he => hPE e (h.1.2.1 he)) hP
-
-/-- **The measure forces the bottom**: at any depth with `|P| ≤ 4^d`, the level's vertex set has at
-most one vertex. -/
-theorem lvlVerts_card_le_one {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : P.card ≤ 4 ^ d) : (lvlVerts G P E₀ d).card ≤ 1 := by
-  have h4 := four_pow_mul_lvlVerts_le hPE hP hact d
-  have hpow : 0 < 4 ^ d := Nat.pow_pos (by norm_num)
-  have hle : 4 ^ d * (lvlVerts G P E₀ d).card ≤ 4 ^ d * 1 := by
-    calc 4 ^ d * (lvlVerts G P E₀ d).card ≤ P.card := h4
-      _ ≤ 4 ^ d := hd
-      _ = 4 ^ d * 1 := (Nat.mul_one _).symm
-  exact Nat.le_of_mul_le_mul_left hle hpow
-
-/-- **§4 terminates**: at any depth with `|P| ≤ 4^d` the recursion has no bottom call to make, and
-splicing the level forests up gives an MSF of the original instance. -/
-theorem tower_terminates {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : P.card ≤ 4 ^ d) : IsMSFOf G E₀ (answer G P E₀ d ∅) :=
-  (tower_sound hPE hP hact d ∅
-    (isMSFOf_empty_of_card_le_one (lvl_hPE hPE d) (lvlVerts_card_le_one hPE hP hact d hd))).1
-
-/-- The terminating answer is a forest on the instance, so it has at most `|P|` edges. -/
-theorem tower_terminates_card {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : P.card ≤ 4 ^ d) : (answer G P E₀ d ∅).card ≤ P.card :=
-  have h := tower_terminates hPE hP hact d hd
-  card_le_card_of_isForest_of_ends h.1.1 fun e he => hPE e (h.1.2.1 he)
 
 end Termination
 
@@ -869,37 +731,6 @@ theorem answer_splice (G : WGraph V E) (P : Finset V) (E₀ : Finset E) (d : ℕ
       rw [answer]
       rw [ih (lvlForest G P E₀ (n + 1) ∪ B)]
       rw [answer, lvlForest_shift]
-
-/-- **The recursion step, read on the child**: an MSF at the parent's depth `d+1` is the child's
-own answer at depth `d` — and the child's measure is the parent's measure at that depth. -/
-theorem tower_sound_child {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (B : Finset E)
-    (hB : IsMSFOf (lvlGraph G P E₀ (d + 1)) (lvlE G P E₀ (d + 1)) B) :
-    IsMSFOf (lvlGraph G P E₀ 1) (lvlE G P E₀ 1)
-        (answer (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1) d B) ∧
-      4 ^ d * (lvlVerts G P E₀ (d + 1)).card ≤ (lvlVerts G P E₀ 1).card := by
-  obtain ⟨hMSF, hbud⟩ :=
-    tower_sound (G := lvlGraph G P E₀ 1) (P := lvlVerts G P E₀ 1) (E₀ := lvlE G P E₀ 1)
-      (lvl_hPE hPE 1) (lvlVerts_pos hP 1) (hact_shift hact) d B
-      (by simpa only [← lvlGraph_shift, ← lvlE_shift] using hB)
-  refine ⟨hMSF, ?_⟩
-  rwa [← lvlVerts_shift] at hbud
-
-/-- **The child terminates on its own**: at depth `d` inside the child (`|child| ≤ 4^d`), the empty
-answer is the child's MSF — no bottom call. -/
-theorem tower_terminates_child {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    IsMSFOf (lvlGraph G P E₀ 1) (lvlE G P E₀ 1)
-      (answer (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1) d ∅) :=
-  tower_terminates (lvl_hPE hPE 1) (lvlVerts_pos hP 1) (hact_shift hact) d hd
 
 end Descent
 

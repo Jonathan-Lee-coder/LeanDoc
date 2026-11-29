@@ -23,10 +23,21 @@ so a good tuple exists, and its image `S` is the desired set (`|S| ≤ k`).  The
 that `(m_i - m_i/t - 1)/m_i ≤ 1 - 1/t` together with `(1 - 1/t)^k ≤ e^{-k/t}` and `k/t ≥ 2(log|A|+1)`
 — exactly the paper's `|A|² e^{-k/t} < 1`, with `k = 2t(⌈log|A|⌉+1)`: **no constant is lost**.
 
-What is *not* here is Lemma 3.10's count `log |A| = O(t²√(mn))` (its middle step is Lemma 3.9, the
-Fredman `C(n+m-1, m)` bound — still open, obligation 3): `claim312` takes the family `A` as data, so
-the sampling half and the counting half are checked independently.  Instantiating `|A| = e^{O(√(mn))}` then gives the paper's
-`|S*| = O(t√(mn))` with no further combinatorics.
+Lemma 3.10's count `log |A| = O(t²√(mn))` is *not* proved in this file; it is formalised in
+`HistoryCount.lean` (`log_card_histories_le`, with Lemma 3.9 the Fredman bound
+`C(n+m-1, m)` as `argmaxFamily_card_le` / `maxima_vectors_card`), and `SamplingCount.lean` joins it
+with `claim312`; `ProbHistory.lean` feeds that log bound into the probability layer.  Here `claim312`
+takes the family `A` as data, so the sampling half and the counting half are checked independently.
+Instantiating `|A| = e^{O(√(mn))}` then gives the paper's `|S*| = O(t√(mn))` with no further
+combinatorics.
+
+The numeric companion is machine-checked too (batches 267–273): `ProbThird.lean` turns the
+count `(1 - 1/t)^k` into `e^{-k/t}`, `ProbSample.lean` extracts a good sample from probability
+`≥ 2/3`, `ProbCard.lean` removes the `|A|²` constant under the generic count `|A| ≤ |β|^|α|`,
+`ProbPaperK.lean` instantiates all of it at `paperK t |A| = 2t(⌈log|A|⌉+1)` — the *same* `k` as the
+`S.card` bound above — and `ProbHistory.lean` replaces `|A|`'s size by Lemma 3.10's log bound
+(`paperKOfLog t L = 2t(⌈2L+2⌉+1)`, which dominates `paperK t |A|`), proving that one good tuple and
+one separating set exist at that single size.
 -/
 
 namespace DLMST

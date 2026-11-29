@@ -19,7 +19,9 @@ The only numeric inputs left are the paper's per-call outputs:
 * `Σᵢ|Eᵢ| ≤ |U(F)| + 2t_c²(n_c−1) + t_c(n_c−1+r_c²n_c)` — p. 24's input count, produced by
   `RoundData.sum_kidE_le_inputs` from the rounds' dispatch containment and the per-round sizes.
 
-**The depth/t parameter.**  The paper uses `t_c = γ(d−c+1)³`, which depends on the call's level.  A
+**The depth/t parameter.**  The paper sets `t = γd³` at recursion level `d` (final.pdf, Algorithm 1);
+with the chain index `c` used here (root `c = 0`) that reads `t_c = γ(d−c+1)³`, depending on the
+call's level.  A
 Lean `Strategy` is a function of the instance `(P, E₀)` alone, so the construction carries a parameter
 map `tOf : Finset V → Finset E → ℕ` and the hypothesis `htd` saying that the instance's `tOf` is the
 paper's `t_d` at every level where the instance appears.  This is the one piece of the identity
@@ -93,7 +95,8 @@ structure Counts (S : Strategy G) (P : Finset V) (E₀ : Finset E) where
 /-- **The root display from a per-instance count interface.**  This is
 `display_of_strategy_of_calls_count` with its four per-level premises collapsed into two: the
 per-instance `Counts` (their `hU`/`hSE` fields discharge `hUinst`/`hSEinst`) and the two level-indexed
-numeric bounds on `errF`/`inF` in the paper's `t_d = γ(d+1)³` terms. -/
+numeric bounds on `errF`/`inF` in the level-`d` `t_d = γ(d+1)³` terms (our chain convention; the
+paper prints `t = γd³` at level `d`). -/
 theorem display_of_counts (P : Finset V) (E₀ : Finset E) (S : Strategy G)
     (hS : Wf S) {γ ε : ℝ} (hγ1 : 1 ≤ γ) (hε : 0 < ε) (hγε : 16 ≤ ε * γ)
     (hnm : ((S P E₀).2.P.card : ℝ) ≤ 2 * ((S P E₀).2.E₀.card : ℝ))
@@ -122,7 +125,7 @@ theorem display_of_counts (P : Finset V) (E₀ : Finset E) (S : Strategy G)
 /-- **The strategy of instance-wise round data.**  Each instance `(P, E₀)` is answered by its own
 round data with its own `t` (`tOf`), the children recoded to `Fin (t²k)`.  This is
 `Strategy.ofRoundData` with the rounds' parameter allowed to depend on the instance, which the paper's
-`t_c = γ(d−c+1)³` requires. -/
+level-stamped `t = γd³` requires (chain index here: `t_c = γ(d−c+1)³`). -/
 noncomputable def ofRoundDataT {k : ℕ} (tOf : Finset V → Finset E → ℕ)
     (RD : ∀ (P : Finset V) (E₀ : Finset E), CallOut.RoundData G P E₀ (Fin k) (tOf P E₀)) :
     Strategy G :=
@@ -205,6 +208,11 @@ namespace Strategy
 
 /-- **The root display for the instance-wise strategy, from the two §3.5/§3.6 counts.**
 
+**Vacuously true as stated** (batch 436): the premise `hnpos : ∀ P', 1 ≤ P'.card` is unsatisfiable
+(`P' = ∅`), and `hrnd` reads the paper's `n − 1` as real subtraction, false at the degenerate
+`(∅, ∅)` instances.  The non-vacuous replacement is `Theorem41.display_of_roundDataLeaf_nat`
+(natural-number subtraction, leafed strategy, no nonemptiness premise).  Kept for the record.
+
 The two numeric premises are per-instance: the retained-set count `herrU` (each call's `|U(F)|` is
 within `10·t_a²·√(m_an_a) + 4m_a/t_a`, `card_U_le_display_form`) and the input count `hrnd` (each
 call's child input is within `|U(F)| + 2t_a²(n_a−1) + t_a(n_a−1+r_a²n_a)`,
@@ -284,9 +292,10 @@ theorem display_of_roundData_sampling {k : ℕ} (tOf : Finset V → Finset E →
   exact display_of_counts P E₀ (ofRoundDataT tOf RD) (ofRoundDataT_wf tOf RD)
     hγ1 hε hγε hnm' hnum herror hrounds
 
-/-- **The display bounds the children alone.**  §4 recurses on the children's inputs, so what it
-consumes from the display is `Σᵢ|Eᵢ| ≤ εm + C√(mn)` — the kept forest and the retained set enter only
-with a sign (`F, U ≥ 0`).  This is the display theorem with those two terms dropped, in exactly the
+/-- **The display bounds the children alone** (vacuous as stated, see `display_of_roundData_sampling`;
+non-vacuous replacement: `Theorem41.display_of_roundDataLeaf_nat`).  §4 recurses on the children's
+inputs, so what it consumes from the display is `Σᵢ|Eᵢ| ≤ εm + C√(mn)` — the kept forest and the
+retained set enter only with a sign (`F, U ≥ 0`).  This is the display theorem with those two terms dropped, in exactly the
 shape `certificate_of_display` needs (`subSizes m` read as the children's sizes). -/
 theorem sum_kidE_le_paper_bound {k : ℕ} (tOf : Finset V → Finset E → ℕ)
     (RD : ∀ (P : Finset V) (E₀ : Finset E), CallOut.RoundData G P E₀ (Fin k) (tOf P E₀))

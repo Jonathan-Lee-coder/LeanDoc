@@ -23,6 +23,15 @@ Main facts:
 
 Not formalised here: §3.4's bookkeeping of *which* round updates which spoke (freeze/unfreeze), which
 lives in `History`/`ProcChain`; this file only produces the spoke data and its local properties.
+
+**Disposition of `[Nonempty E]` (batch 483).**  `spokeOf` totalises the paper's *partial* spoke map
+with a default edge `Classical.arbitrary E`, so it and every declaration that unfolds it need
+`[Nonempty E]`.  The Option-valued replacement `spokeOfOpt` (and the `HlostOpt`/`exists_good_scheduleOpt`
+lineage, batches 473–474) carries no such instance, and the §4 mainline is proved through it:
+no `theorem_4_1_*` entry carries the instance.  An audit probe (`#check` on all audited entries) finds
+117 of 4133 entries still carrying it, all in this E-valued lineage; migrating the remainder to
+`Option` is **not written** (est. 1200–2000 lines over `Spokes`/`SpokeUpd`/`DriverCall`/`DriverLite`/
+`AlgoBill`).  It is a *totalisation* artifact only: for `E = ∅` these claims are trivial anyway.
 -/
 
 namespace DLMST

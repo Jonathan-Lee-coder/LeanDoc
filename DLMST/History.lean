@@ -27,12 +27,14 @@ Lemma 3.7).  §3.4 turns that per-edge view into a global object: the **history*
   "average is attained" step; no measure theory is needed, and the resulting bound has no slack
   beyond the paper's own `(1 + 2/t)^m ≤ e^{2m/t}` (`Real.log_le_sub_one_of_pos`).
 
-Not formalised here: **Lemma 3.10**, the count `log |H| = O(t²√(mn))` of *how many* histories there
-are.  That is a separate combinatorial statement, and its middle step is Lemma 3.9 (Fredman's
-`C(n+m-1, m)` bound, obligation 4).  `lemma311` takes the family `Hs` as data precisely so that the
-two halves can be checked independently; §3.3's Lemma 3.7 then consumes the conclusion with
-`Hs := H` the history set.  Also not here: Claim 3.12 (the sampling of preferred actions), which is
-the next file.
+Lemma 3.10 is not proved in this file, but it *is* formalised: `HistoryCount.lean` proves
+`card_histories_le` and `log_card_histories_le` (`log |H| ≤ t²(2√(2mn) + 4√(m(n-1)))`), with its
+middle step Lemma 3.9 (Fredman's `C(n+m-1, m)` bound) as `argmaxFamily_card_le` in
+`Candidates.lean` / `maxima_vectors_card` in `VectorMaxima.lean`.  `SamplingCount.lean` joins that
+count with Claim 3.12, and `ProbHistory.lean` feeds it into the probability layer.  `lemma311` takes
+the family `Hs` as data precisely so that the two halves can be checked independently; §3.3's
+Lemma 3.7 then consumes the conclusion with `Hs := H` the history set.  Also not here: Claim 3.12
+(the sampling of preferred actions), which is the next file.
 -/
 
 namespace DLMST

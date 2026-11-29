@@ -13,7 +13,9 @@ import DLMST.SpokeLe
 推论（本批要记录的口径）：
 * 第 126 批的 `badFor_of_geomObligations`、第 127 批的 `…_next`、第 128 批的
   `badFor_of_selObligations` 都以「轻辐条 + 子实例支持 + 不支持」为前提；这三条在同一分支里
-  互不相容，故这些封装的 `badFor` 结论是**空真**的，它们没有消去 `hproj`；
+  互不相容，故这些封装的 `badFor` 结论是**空真**的，它们没有消去 `hproj`。**第 243 批已按
+  此判决把它们从语料中废除**（连同 `EvidenceOn`／数值界版本），只留下本文件的互斥引理与
+  第 126／127／128 批的辐条引理；
 * `hproj`（`e` 自己那轮的动作为 `project`）仍是**算法义务**，不能由轻辐条推出——论文的
   project 情形正是把「实际动作是 `project`」当作用户可见的轮次状态（第 124 批的 `StepData.hproj`），
   其结论 `badFor` 的「坏轮」部分也含 `hproj`。

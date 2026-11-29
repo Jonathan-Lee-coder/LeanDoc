@@ -30,7 +30,9 @@ no decidability enters the statements), and the ambient space is a `Fintype`:
 Still outside this file (boundary B4 unchanged): the final algorithm is *deterministic*, as the
 paper insists ("we are not permitted to use randomness here") — randomness only proves that good
 schedules and samples exist; the algorithm finds them by exhaustive search.  Nothing here claims a
-randomized running time, and Lemma 3.10's history count remains obligation 4.
+randomized running time.  Lemma 3.10's history count is formalised separately
+(`HistoryCount.lean`), joined with Claim 3.12 in `SamplingCount.lean`, and fed into this probability
+layer by `ProbHistory.lean`.
 -/
 
 namespace DLMST

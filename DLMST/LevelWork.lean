@@ -598,4 +598,50 @@ theorem strategy_display_and_work (P : Finset V) (E₀ : Finset E) (S : Strategy
   exact ⟨display_of_strategy_of_nat_counts P E₀ S hS hγ1 hε hγε hnm herrU hrounds,
     chain_work_linear_of_counts_bounded P E₀ S hS hstr hleaf hγ16 herrU hrounds⟩
 
+/-! ## 3. 括号说明的机检判决（第 486 批）
+
+`display_of_strategy_of_nat_counts` 的 docstring 指出：`display_of_strategy_of_counts` 把论文的
+`n−1` 读成**实减法**，在 `Level.allChildren` 产生的退化 `(∅,∅)` 实例上不可满足（那里
+`n − 1 = −1`）。下面的定理把这句话落成判决：空实例正是 `Level.chain` 的根（`d = 0`），
+`U ⊆ E₀ = ∅`、`kidE i ⊆ E₀ = ∅` 使计数前提的左侧为 `0`，右侧为 `−2γ² − γ < 0`（`γ ≥ 1`）。
+-/
+
+/-- **实减法计数的机检反驳（空实例 `(∅,∅)`）**：`n = 0` 时实减 `n−1 = −1`，故
+`display_of_strategy_of_counts` 的逐调用计数前提在链根 `(∅,∅)`（`d = 0`）上不成立——
+与 docstring 的括号说明一致。这正是**平凡边界**：nat-减法版
+`display_of_strategy_of_nat_counts` 用 `((n−1:ℕ):ℝ) = 0` 给出 `0 ≤ 0`，无需非空前提。 -/
+theorem real_rounds_unsat_empty (S : Strategy G) (hS : Strategy.Wf S) {γ : ℝ} (hγ1 : 1 ≤ γ) :
+    ¬ ∀ d, d ≤ (∅ : Finset E).card →
+      ∀ a ∈ (Level.chain (∅ : Finset V) (∅ : Finset E) S hS d).insts,
+      ((∑ i, ((S a.1 a.2).2.kidE i).card : ℕ) : ℝ) ≤
+        (((S a.1 a.2).2.U).card : ℝ) +
+          2 * (γ * ((d : ℝ) + 1) ^ 3) ^ 2 * ((a.1.card : ℝ) - 1) +
+            (γ * ((d : ℝ) + 1) ^ 3) *
+              ((a.1.card : ℝ) - 1 +
+                (8 * (γ * ((d : ℝ) + 1) ^ 3) ^ 3) ^ 2 * (a.1.card : ℝ)) := by
+  intro h
+  have ha : ((∅ : Finset V), (∅ : Finset E)) ∈
+      (Level.chain (∅ : Finset V) (∅ : Finset E) S hS 0).insts := by
+    simp [Level.chain, Level.root]
+  have h0 := h 0 (by simp) ((∅ : Finset V), (∅ : Finset E)) ha
+  have hE0 : (S (∅ : Finset V) (∅ : Finset E)).2.E₀ = ∅ := (hS ∅ ∅).2
+  have hU : ((S (∅ : Finset V) (∅ : Finset E)).2.U).card = 0 := by
+    have hsub : (S (∅ : Finset V) (∅ : Finset E)).2.U ⊆ (∅ : Finset E) := by
+      simpa [hE0] using CallOut.U_sub (S (∅ : Finset V) (∅ : Finset E)).2
+    simpa using Finset.card_eq_zero.mpr (Finset.subset_empty.mp hsub)
+  have hkid : ∀ i, ((S (∅ : Finset V) (∅ : Finset E)).2.kidE i).card = 0 := by
+    intro i
+    have hsub : (S (∅ : Finset V) (∅ : Finset E)).2.kidE i ⊆ (∅ : Finset E) := by
+      simpa [hE0] using (S (∅ : Finset V) (∅ : Finset E)).2.hkidE i
+    simpa using Finset.card_eq_zero.mpr (Finset.subset_empty.mp hsub)
+  have hsum : ((∑ i, ((S (∅ : Finset V) (∅ : Finset E)).2.kidE i).card : ℕ) : ℝ) = 0 := by
+    have hz : (∑ i, ((S (∅ : Finset V) (∅ : Finset E)).2.kidE i).card) = 0 :=
+      Finset.sum_eq_zero (fun i _ => hkid i)
+    rw [hz]
+    norm_num
+  dsimp only at h0
+  simp only [hsum, hU, Finset.card_empty, Nat.cast_zero] at h0
+  norm_num at h0
+  nlinarith [hγ1]
+
 end DLMST

@@ -309,8 +309,9 @@ noncomputable def driverScheme_counts
     (fun _ _ => le_rfl) (fun _ _ => le_rfl)
 
 /-- **§4's root display for the synthesized strategy.**  `Strategy.display_of_roundData_sampling` read
-on the driver's own round data: the strategy, its well-formedness and the `Fin (t²)` reindexing are the
-synthesized ones, and the three numeric premises are stated directly on `driverRoundData` — the
+on the driver's own round data (vacuous as stated: `hnpos` is unsatisfiable; the non-vacuous replacement
+is `Theorem41.display_of_roundDataLeaf_nat`): the strategy, its well-formedness and the `Fin (t²)`
+reindexing are the synthesized ones, and the three numeric premises are stated directly on `driverRoundData` — the
 instance-local §3.5 count (`herrU`, at the root instance supplied by `driverScheme_herrU_root`), §3.6's
 per-call input count (`hrnd`), and the level ladder's geometric `t` (`htd`). -/
 theorem display_of_driver

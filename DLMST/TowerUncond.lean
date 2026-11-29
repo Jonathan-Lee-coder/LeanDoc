@@ -3,9 +3,10 @@ import DLMST.Tower
 /-!
 # §4 needs no activation
 
-`Tower`'s soundness theorem `tower_sound` (and its bounded form `tower_sound_bd`) carries a
+`Tower`'s bounded soundness theorem `tower_sound_bd` carries a
 per-level activation hypothesis: every vertex of every level must have an outgoing instance edge
-in each of the two phases.  That hypothesis is what makes the *measure* half work
+in each of the two phases.  (Its unbounded ancestor `tower_sound` was vacuous and was abolished in
+第 243 批.)  That hypothesis is what makes the *measure* half work
 (`four_pow_mul_lvlVerts_le` needs it through `four_mul_repSet_card_le`), and it is genuinely
 unsatisfiable at a collapsed level: a one-vertex instance has no leaving edge at all
 (`activated_iff_two_le_compCountOn` below makes this precise).

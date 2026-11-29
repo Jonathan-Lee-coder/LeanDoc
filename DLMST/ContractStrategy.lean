@@ -15,6 +15,14 @@ from the stored instance to the queried one (`contractStrategy_answer_isMSF`).
 
 This keeps `Procedure.lean` untouched: the §3.6 display continues to consume `CallOut`, and the
 §4 recursion is certified on its own record.
+
+**Abolished (第 243 批)**: the unpacked-tree family `contractDisplay` / `contractDisplay_log`,
+`contractStrategyTower(_wf/_answer/_display)`, `contractOutOfTower(_answer/_splice/_rec)`,
+`ContractTree` / `treeOfBd*` / `treeOfLog*` and `answer_card_le_sub_one` are **removed**: their
+hypothesis sets include unbounded `hact`, which `towerInputs_false` proves inconsistent.  The
+satisfiable stopping route (`contractDisplay_stop` in `ContractDisplayStop.lean`) and the
+counting lemmas here are kept, together with the refutations (`not_activated_of_card_le_one`,
+`activated_false_of_pos`, `root_conn_false_of_pos`).
 -/
 import DLMST.Tower
 import DLMST.Procedure
@@ -305,91 +313,6 @@ noncomputable def childAnswer (G : WGraph V E) (P : Finset V) (E₀ : Finset E) 
     Finset E :=
   answer (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1) d ∅
 
-/-- The child's answer as a set of the *parent's* cross edges — the shape a `ContractOut` stores. -/
-noncomputable def crossChild (G : WGraph V E) (P : Finset V) (E₀ : Finset E) (d : ℕ) :
-    Finset {e // e ∈ crossE G (phaseChain G E₀ 2) E₀} :=
-  (childAnswer G P E₀ d).subtype (fun e => e ∈ crossE G (phaseChain G E₀ 2) E₀)
-
-/-- The child's answer lies in the parent's cross edges. -/
-theorem childAnswer_subset {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    ∀ e ∈ childAnswer G P E₀ d, e ∈ crossE G (phaseChain G E₀ 2) E₀ := by
-  intro e he
-  have h := (tower_terminates_child (G := G) (P := P) (E₀ := E₀) hPE hP hact d hd).1.2.1 he
-  rwa [lvlE_one] at h
-
-/-- The subtype round trip for the child's answer. -/
-theorem crossChild_image {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    (crossChild G P E₀ d).image Subtype.val = childAnswer G P E₀ d :=
-  image_subtype_crossE (G := G) (F := phaseChain G E₀ 2) (E₀ := E₀)
-    (B := childAnswer G P E₀ d) (childAnswer_subset hPE hP hact d hd)
-
-/-- **The child's own run is an MSF of the contracted instance** — in the shape `contractOut`
-takes for its child datum.  No choice, no hypothesis: the child's tower supplies it. -/
-theorem isMSFOf_crossChild {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    IsMSFOf (cGraph G P (phaseChain G E₀ 2) E₀)
-      (Finset.univ : Finset {e // e ∈ crossE G (phaseChain G E₀ 2) E₀}) (crossChild G P E₀ d) := by
-  have hchild := tower_terminates_child (G := G) (P := P) (E₀ := E₀) hPE hP hact d hd
-  refine isMSFOf_cGraph_of_flat (G := G) (P := P) (F := phaseChain G E₀ 2) (E₀ := E₀)
-    (B := crossChild G P E₀ d) ?_
-  rw [crossChild_image hPE hP hact d hd]
-  exact hchild
-
-/-- **The §4 node whose child is the recursion's own run.**  No child answer is supplied; the
-child's tower at depth `d` provides it.  The node's answer is the level-`0` forest spliced with
-the child's answer, i.e. `answer` at depth `d+1`. -/
-noncomputable def contractOutOfTower (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) : ContractOut G :=
-  contractOut G P E₀ (phaseChain G E₀) rfl (fun _ => rfl) (fun i hi v hv => hact 0 i hi v hv)
-    hPE hP (isMSFOf_crossChild hPE hP hact d hd)
-
-/-- **The node's answer is the tower's answer one level deeper.** -/
-theorem contractOutOfTower_answer (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    (contractOutOfTower G P E₀ hPE hP hact d hd).answer = answer G P E₀ (d + 1) ∅ := by
-  show phaseChain G E₀ 2 ∪ (crossChild G P E₀ d).image Subtype.val
-      = answer G P E₀ (d + 1) ∅
-  rw [crossChild_image hPE hP hact d hd, answer_splice (G := G) (P := P) (E₀ := E₀) d ∅]
-  rfl
-
-/-- **The recursion splice**: the depth-`d+1` node's answer is this level's forest on top of the
-child's *own* depth-`d` node — the strategy applied to the child instance. -/
-theorem contractOutOfTower_splice (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ (d + 1))
-    (hd' : (lvlVerts (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1) 1).card ≤ 4 ^ d) :
-    (contractOutOfTower G P E₀ hPE hP hact (d + 1) hd).answer
-      = lvlForest G P E₀ 0 ∪
-        (contractOutOfTower (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1)
-          (lvl_hPE hPE 1) (lvlVerts_pos hP 1) (hact_shift hact) d hd').answer := by
-  rw [contractOutOfTower_answer, contractOutOfTower_answer]
-  exact answer_splice (G := G) (P := P) (E₀ := E₀) (d + 1) ∅
-
 /-- **One level of measure charges the child**: `4·|level 2| ≤ |level 1|` — the level step of
 `four_pow_mul_lvlVerts_le`, exposed for the termination descent. -/
 theorem four_mul_lvlVerts_succ_le {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
@@ -420,60 +343,6 @@ theorem childBd {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
       _ = 4 * 4 ^ d := by rw [pow_succ]; ring
   exact Nat.le_of_mul_le_mul_left h (by norm_num)
 
-/-- **The §4 recursion, closed**: the depth-`d+1` node's answer is this level's forest spliced with
-the child's own depth-`d` node, whose measure bound is derived by `childBd` — nothing about the
-child is assumed. -/
-theorem contractOutOfTower_rec (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ (d + 1)) :
-    (contractOutOfTower G P E₀ hPE hP hact (d + 1) hd).answer
-      = lvlForest G P E₀ 0 ∪
-        (contractOutOfTower (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1)
-          (lvl_hPE hPE 1) (lvlVerts_pos hP 1) (hact_shift hact) d
-          (childBd hPE hact d hd)).answer :=
-  contractOutOfTower_splice G P E₀ hPE hP hact d hd (childBd hPE hact d hd)
-
-/-- **The §4 strategy with the child supplied by the recursion**: a uniform node per instance, the
-only datum left being the depth at which every instance's child finishes. -/
-noncomputable def contractStrategyTower (G : WGraph V E)
-    (hPE : ∀ (P : Finset V) (E₀ : Finset E) (e : E), e ∈ E₀ → G.src e ∈ P ∧ G.dst e ∈ P)
-    (hPne : ∀ (P : Finset V) (_E₀ : Finset E), 0 < P.card)
-    (hact : ∀ (P : Finset V) (E₀ : Finset E) (d i : ℕ), i < 2 →
-      ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : ∀ (P : Finset V) (E₀ : Finset E), (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    ContractStrategy G :=
-  fun P E₀ => contractOutOfTower G P E₀ (hPE P E₀) (hPne P E₀) (hact P E₀) d (hd P E₀)
-
-/-- The recursion-supplied strategy is well-formed. -/
-theorem contractStrategyTower_wf (G : WGraph V E)
-    (hPE : ∀ (P : Finset V) (E₀ : Finset E) (e : E), e ∈ E₀ → G.src e ∈ P ∧ G.dst e ∈ P)
-    (hPne : ∀ (P : Finset V) (_E₀ : Finset E), 0 < P.card)
-    (hact : ∀ (P : Finset V) (E₀ : Finset E) (d i : ℕ), i < 2 →
-      ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : ∀ (P : Finset V) (E₀ : Finset E), (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    ContractWf (contractStrategyTower G hPE hPne hact d hd) :=
-  fun _ _ => ⟨rfl, rfl⟩
-
-/-- Every node of the recursion-supplied strategy answers its instance, and its answer is the
-tower's. -/
-theorem contractStrategyTower_answer (G : WGraph V E)
-    (hPE : ∀ (P : Finset V) (E₀ : Finset E) (e : E), e ∈ E₀ → G.src e ∈ P ∧ G.dst e ∈ P)
-    (hPne : ∀ (P : Finset V) (_E₀ : Finset E), 0 < P.card)
-    (hact : ∀ (P : Finset V) (E₀ : Finset E) (d i : ℕ), i < 2 →
-      ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : ∀ (P : Finset V) (E₀ : Finset E), (lvlVerts G P E₀ 1).card ≤ 4 ^ d)
-    (P : Finset V) (E₀ : Finset E) :
-    (contractStrategyTower G hPE hPne hact d hd P E₀).answer = answer G P E₀ (d + 1) ∅ :=
-  contractOutOfTower_answer G P E₀ (hPE P E₀) (hPne P E₀) (hact P E₀) d (hd P E₀)
 
 end TowerChild
 
@@ -542,61 +411,12 @@ theorem answer_card_le_third {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
     Finset.card_empty, Nat.add_zero]
   exact three_mul_sum_lvlForest_le hPE hact d
 
-/-- **§4's display**: at a depth where the child would terminate, the recursion's answer is an MSF
-of the instance, its weight is exactly the sum of the level forests' weights, its size is at most
-`4/3` of the instance, and each level quarters the vertex set.  This is what §4 can say in place of
-§3.6's `display_of_strategy` — correctness plus cost, with the constants explicit. -/
-theorem contractDisplay {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : P.card ≤ 4 ^ d) :
-    IsMSFOf G E₀ (answer G P E₀ d ∅) ∧
-      wsum G (answer G P E₀ d ∅) =
-        Finset.sum (Finset.range d) (fun j => wsum G (lvlForest G P E₀ j)) ∧
-      3 * (answer G P E₀ d ∅).card ≤ 4 * P.card ∧
-      (∀ j, j < d → 4 * (lvlVerts G P E₀ (j + 1)).card ≤ (lvlVerts G P E₀ j).card) :=
-  ⟨tower_terminates hPE hP hact d hd,
-    by
-      rw [tower_wsum (G := G) (P := P) (E₀ := E₀) d ∅ (Finset.empty_subset _)]
-      simp [wsum],
-    answer_card_le_third hPE hact d,
-    fun j _ => four_mul_lvlVerts_succ_le (G := G) (P := P) (E₀ := E₀) hPE hact j⟩
 
 end Display
 
 /-! ## The child's cost, and the node's -/
 
 section NodeCost
-
-/-- The subtype round trip does not change the size: the child's cross-edge set and the child's
-answer have the same cardinality. -/
-theorem crossChild_card {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    (crossChild G P E₀ d).card = (childAnswer G P E₀ d).card := by
-  rw [← crossChild_image hPE hP hact d hd]
-  exact (Finset.card_image_of_injective
-    (s := crossChild G P E₀ d)
-    (f := (Subtype.val : {e // e ∈ crossE G (phaseChain G E₀ 2) E₀} → E))
-    Subtype.val_injective).symm
-
-/-- **The child's own answer is a quarter of the parent**: the node's edge budget, read on the
-child's answer rather than on the cross-edge subtype. -/
-theorem contractOutOfTower_smallE {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    4 * (childAnswer G P E₀ d).card ≤ P.card := by
-  have h := (contractOutOfTower G P E₀ hPE hP hact d hd).smallE
-  change 4 * (crossChild G P E₀ d).card ≤ P.card at h
-  rwa [crossChild_card hPE hP hact d hd] at h
 
 /-- The child's answer obeys §4's own display: `3·|child| ≤ 4·|child's vertex set|`. -/
 theorem childAnswer_card_le_third {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
@@ -688,129 +508,8 @@ theorem contractStrategy_answer_card_le_edges {G : WGraph V E} {S : ContractStra
     (S P E₀).answer.card ≤ E₀.card :=
   Finset.card_le_card (contractStrategy_answer_isMSF hS P E₀).1.2.1
 
-/-- **The strategy's display**: every node of the recursion-supplied strategy is an MSF of its own
-instance, its weight is the sum of the level forests, and its size obeys §4's bound — all read off
-`contractDisplay` at depth `d+1`. -/
-theorem contractStrategyTower_display (G : WGraph V E)
-    (hPE : ∀ (P : Finset V) (E₀ : Finset E) (e : E), e ∈ E₀ → G.src e ∈ P ∧ G.dst e ∈ P)
-    (hPne : ∀ (P : Finset V) (_E₀ : Finset E), 0 < P.card)
-    (hact : ∀ (P : Finset V) (E₀ : Finset E) (d i : ℕ), i < 2 →
-      ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : ∀ (P : Finset V) (E₀ : Finset E), (lvlVerts G P E₀ 1).card ≤ 4 ^ d)
-    (P : Finset V) (E₀ : Finset E) (hPd : P.card ≤ 4 ^ (d + 1)) :
-    IsMSFOf G E₀ ((contractStrategyTower G hPE hPne hact d hd P E₀).answer) ∧
-      wsum G ((contractStrategyTower G hPE hPne hact d hd P E₀).answer) =
-        Finset.sum (Finset.range (d + 1)) (fun j => wsum G (lvlForest G P E₀ j)) ∧
-      3 * ((contractStrategyTower G hPE hPne hact d hd P E₀).answer).card ≤ 4 * P.card := by
-  have hD := contractDisplay (G := G) (P := P) (E₀ := E₀) (hPE P E₀) (hPne P E₀) (hact P E₀)
-    (d + 1) hPd
-  rw [contractStrategyTower_answer G hPE hPne hact d hd P E₀]
-  exact ⟨hD.1, hD.2.1, hD.2.2.1⟩
 
 end Work
-
-/-! ## The recursion as a depth-indexed tree
-
-`ContractTree G P E₀ (d+1)` is a §4 node plus the subtree of depth `d` at the *contracted* instance.
-The depth lives in the type, so "the child is the same procedure one level down" is a typing fact
-rather than a side condition. -/
-
-section Tree
-
-/-- A depth-`d` recursion tree: one §4 node per level, the child tree at the contracted instance.
-The leaf (`0`) is empty; the tower's termination is what keeps the recursion from having to use it. -/
-def ContractTree (G : WGraph V E) (P : Finset V) (E₀ : Finset E) : ℕ → Type _
-  | 0 => PUnit
-  | d + 1 =>
-      ContractOut G ×
-        ContractTree (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1) d
-
-/-- **The tree exists** as soon as every instance's child fits in the remaining depth. -/
-noncomputable def treeOfBd (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    (d : ℕ) → (lvlVerts G P E₀ 1).card ≤ 4 ^ d → ContractTree G P E₀ (d + 1)
-  | 0, hd => ⟨contractOutOfTower G P E₀ hPE hP hact 0 hd, PUnit.unit⟩
-  | d + 1, hd =>
-      ⟨contractOutOfTower G P E₀ hPE hP hact (d + 1) hd,
-        treeOfBd (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1)
-          (lvl_hPE hPE 1) (lvlVerts_pos hP 1) (hact_shift hact) d
-          (childBd hPE hact d hd)⟩
-
-theorem treeOfBd_fst (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    (treeOfBd G P E₀ hPE hP hact d hd).1 = contractOutOfTower G P E₀ hPE hP hact d hd := by
-  cases d <;> rfl
-
-/-- Every node in the tree answers with the tower's answer at its own depth. -/
-theorem treeOfBd_answer (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    (treeOfBd G P E₀ hPE hP hact d hd).1.answer = answer G P E₀ (d + 1) ∅ := by
-  rw [treeOfBd_fst]
-  exact contractOutOfTower_answer G P E₀ hPE hP hact d hd
-
-/-- **The parent's answer is the level forest together with the child's** — with the child typed
-one level down, not chosen. -/
-theorem treeOfBd_splice (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ (d + 1)) :
-    (treeOfBd G P E₀ hPE hP hact (d + 1) hd).1.answer
-      = lvlForest G P E₀ 0 ∪
-        (treeOfBd (lvlGraph G P E₀ 1) (lvlVerts G P E₀ 1) (lvlE G P E₀ 1)
-          (lvl_hPE hPE 1) (lvlVerts_pos hP 1) (hact_shift hact) d
-          (childBd hPE hact d hd)).1.answer := by
-  rw [treeOfBd_fst, treeOfBd_fst]
-  exact contractOutOfTower_splice G P E₀ hPE hP hact d hd (childBd hPE hact d hd)
-
-theorem treeOfBd_wsum (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    wsum G (treeOfBd G P E₀ hPE hP hact d hd).1.answer
-      = Finset.sum (Finset.range (d + 1)) (fun j => wsum G (lvlForest G P E₀ j)) := by
-  rw [treeOfBd_answer,
-    tower_wsum (G := G) (P := P) (E₀ := E₀) (d + 1) ∅ (Finset.empty_subset _)]
-  simp [wsum]
-
-theorem treeOfBd_sound (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    IsMSFOf G E₀ (treeOfBd G P E₀ hPE hP hact d hd).1.answer := by
-  rw [treeOfBd_fst]
-  exact (contractOutOfTower G P E₀ hPE hP hact d hd).isMSF
-
-theorem treeOfBd_card_le (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (hd : (lvlVerts G P E₀ 1).card ≤ 4 ^ d) :
-    (treeOfBd G P E₀ hPE hP hact d hd).1.answer.card ≤ P.card := by
-  have h := treeOfBd_sound G P E₀ hPE hP hact d hd
-  exact card_le_card_of_isForest_of_ends (G := G) (P := P) h.1.1
-    fun e he => hPE e (h.1.2.1 he)
-
-end Tree
 
 /-! ## No per-level edge halving
 
@@ -873,10 +572,18 @@ theorem activated_false_of_pos {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
     (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
       ∃ e ∈ lvlE G P E₀ d,
         leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    False :=
-  not_activated_of_card_le_one hPE hP (Nat.log 4 P.card + 1)
-    (lvlVerts_card_le_one hPE hP hact _ (card_le_pow_log P.card))
-    (fun i hi => hact _ i hi)
+    False := by
+  have hd1 : (lvlVerts G P E₀ (Nat.log 4 P.card + 1)).card ≤ 1 := by
+    have h4 := four_pow_mul_lvlVerts_le hPE hact (Nat.log 4 P.card + 1)
+    have hpow : 0 < 4 ^ (Nat.log 4 P.card + 1) := Nat.pow_pos (by norm_num)
+    have hle : 4 ^ (Nat.log 4 P.card + 1) * (lvlVerts G P E₀ (Nat.log 4 P.card + 1)).card
+        ≤ 4 ^ (Nat.log 4 P.card + 1) * 1 := by
+      calc 4 ^ (Nat.log 4 P.card + 1) * (lvlVerts G P E₀ (Nat.log 4 P.card + 1)).card
+          ≤ P.card := h4
+        _ ≤ 4 ^ (Nat.log 4 P.card + 1) := card_le_pow_log P.card
+        _ = 4 ^ (Nat.log 4 P.card + 1) * 1 := (Nat.mul_one _).symm
+    exact Nat.le_of_mul_le_mul_left hle hpow
+  exact not_activated_of_card_le_one hPE hP _ hd1 (fun i hi => hact _ i hi)
 
 /-- The root-connectivity interface is inconsistent as well: it derives unbounded activation. -/
 theorem root_conn_false_of_pos {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
@@ -888,51 +595,6 @@ theorem root_conn_false_of_pos {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
     False :=
   activated_false_of_pos hPE hP (tower_hact_of_root_conn hPE hconn hc)
 
-/-- **Termination, unconditionally**: at depth `⌈log₄|P|⌉ + 1` the tower's answer is the instance's
-MSF — no depth hypothesis. -/
-theorem tower_terminates_log {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    IsMSFOf G E₀ (answer G P E₀ (Nat.log 4 P.card + 1) ∅) :=
-  tower_terminates hPE hP hact _ (card_le_pow_log P.card)
-
-theorem tower_terminates_log_card {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    (answer G P E₀ (Nat.log 4 P.card + 1) ∅).card ≤ P.card :=
-  tower_terminates_card hPE hP hact _ (card_le_pow_log P.card)
-
-/-- **§4's display at its own depth**: correctness, the level-forest weight identity, the `4/3`
-bound, and the per-level quartering — at `d = log₄|P| + 1`. -/
-theorem contractDisplay_log {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    IsMSFOf G E₀ (answer G P E₀ (Nat.log 4 P.card + 1) ∅) ∧
-      wsum G (answer G P E₀ (Nat.log 4 P.card + 1) ∅) =
-        Finset.sum (Finset.range (Nat.log 4 P.card + 1))
-          (fun j => wsum G (lvlForest G P E₀ j)) ∧
-      3 * (answer G P E₀ (Nat.log 4 P.card + 1) ∅).card ≤ 4 * P.card ∧
-      (∀ j, j < Nat.log 4 P.card + 1 →
-        4 * (lvlVerts G P E₀ (j + 1)).card ≤ (lvlVerts G P E₀ j).card) :=
-  contractDisplay hPE hP hact _ (card_le_pow_log P.card)
-
-/-- **Termination from root connectivity alone**: `E₀` connects the instance's vertices, and every
-phase retains at least two instance components.  Per-level connectivity and activation are derived
-(`lvl_connOn_of_root_conn`), and the depth is `log₄|P| + 1`. -/
-theorem tower_terminates_log_root_conn {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hconn : ∀ u ∈ P, ∀ w ∈ P, Conn G E₀ u w)
-    (hc : ∀ (d i : ℕ), i < 2 →
-      2 ≤ compCountOn (lvlGraph G P E₀ d) (lvlVerts G P E₀ d)
-        (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i)) :
-    IsMSFOf G E₀ (answer G P E₀ (Nat.log 4 P.card + 1) ∅) :=
-  tower_terminates hPE hP (tower_hact_of_root_conn hPE hconn hc) _ (card_le_pow_log P.card)
 
 end LogDepth
 
@@ -951,32 +613,6 @@ theorem lvlVerts_one_card_le_pow {G : WGraph V E} {P : Finset V} {E₀ : Finset 
     (lvlVerts G P E₀ 1).card ≤ 4 ^ (Nat.log 4 P.card + 1) :=
   le_trans lvlVerts_one_card_le (card_le_pow_log P.card)
 
-/-- **The recursion tree, at its own depth**: `⌈log₄|P|⌉ + 1` levels, no depth hypothesis. -/
-noncomputable def treeOfLog (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    ContractTree G P E₀ (Nat.log 4 P.card + 2) :=
-  treeOfBd G P E₀ hPE hP hact (Nat.log 4 P.card + 1) lvlVerts_one_card_le_pow
-
-theorem treeOfLog_sound (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    IsMSFOf G E₀ (treeOfLog G P E₀ hPE hP hact).1.answer := by
-  unfold treeOfLog
-  exact treeOfBd_sound G P E₀ hPE hP hact (Nat.log 4 P.card + 1) _
-
-theorem treeOfLog_card_le (G : WGraph V E) (P : Finset V) (E₀ : Finset E)
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    (treeOfLog G P E₀ hPE hP hact).1.answer.card ≤ P.card := by
-  unfold treeOfLog
-  exact treeOfBd_card_le G P E₀ hPE hP hact (Nat.log 4 P.card + 1) _
 
 end TreeLog
 
@@ -1007,30 +643,6 @@ The `4/3` bound of §4 is a *budget*; being a forest with endpoints in `P` gives
 `|P| - 1`, which always beats it. -/
 
 section SizeSharp
-
-/-- **`|answer| ≤ |P| - 1`** whenever the bottom call is a valid level MSF. -/
-theorem answer_card_le_sub_one {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e)
-    (d : ℕ) (B : Finset E) (hB : IsMSFOf (lvlGraph G P E₀ d) (lvlE G P E₀ d) B) :
-    (answer G P E₀ d B).card ≤ P.card - 1 := by
-  have h := tower_sound (G := G) (P := P) (E₀ := E₀) hPE hP hact d B hB
-  exact card_le_card_sub_one_of_isForest_of_ends (G := G) (F := answer G P E₀ d B)
-    h.1.1.1 (fun e he => hPE e (h.1.1.2.1 he)) hP
-
-/-- **The terminated answer obeys the forest bound**: at the self-chosen depth, `|answer| ≤ |P|-1`. -/
-theorem tower_terminates_log_card_sub_one {G : WGraph V E} {P : Finset V} {E₀ : Finset E}
-    (hPE : ∀ e ∈ E₀, G.src e ∈ P ∧ G.dst e ∈ P) (hP : 0 < P.card)
-    (hact : ∀ (d i : ℕ), i < 2 → ∀ v ∈ lvlVerts G P E₀ d,
-      ∃ e ∈ lvlE G P E₀ d,
-        leaves (lvlGraph G P E₀ d) (phaseChain (lvlGraph G P E₀ d) (lvlE G P E₀ d) i) v e) :
-    (answer G P E₀ (Nat.log 4 P.card + 1) ∅).card ≤ P.card - 1 := by
-  have h := tower_terminates_log (G := G) (P := P) (E₀ := E₀) hPE hP hact
-  exact card_le_card_sub_one_of_isForest_of_ends (G := G)
-    (F := answer G P E₀ (Nat.log 4 P.card + 1) ∅) h.1.1
-    (fun e he => hPE e (h.1.2.1 he)) hP
 
 /-- **The strategy's answer is a forest on `P`**, so `|answer| ≤ |P| - 1`. -/
 theorem contractStrategy_answer_card_le_sub_one {G : WGraph V E} {S : ContractStrategy G}

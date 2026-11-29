@@ -253,7 +253,7 @@ noncomputable def ofSchedule (ρ : Sched E t) (Pp : Finset V) (hP' : Pp ⊆ P)
 
 section Schedule
 
-variable [Nonempty E]
+
 
 /-- **The call built from `ρ` reads back `ρ`.**  This is the coherence that lets the §3.5 hypotheses
 of `Evidence` (`hc`, the per-edge premise, `lost`) be stated about the schedule Lemma 3.11 produced. -/

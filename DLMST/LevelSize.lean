@@ -31,7 +31,8 @@ The second half of the file records *which reading of the paper's `t_c` is machi
 * `Strategy.htd_all_roots_impossible` — **no instance-indexed `tOf` can satisfy `htd` for every root
   at once**: a nonempty instance `E₀` with any child `X` puts `X` at depth 1 of `E₀`'s level chain
   and at depth 0 of `X`'s own, where `tOf X` would have to be simultaneously `8γ` and `γ`.  So the
-  paper's `t_c = γ(d−c+1)³` is necessarily **per-call (level-stamped) bookkeeping**, not a function
+  paper's level-stamped `t = γd³` (chain index here: `t_c = γ(d−c+1)³`) is necessarily **per-call
+  (level-stamped) bookkeeping**, not a function
   of the instance alone — which is why the round-data interface keeps `tOf`/`htd` as data, and why
   the display is consumed per call (`display_of_roundData_nodes`) while the cost recursion
   (`cost_linear_of_nodes`) takes the per-node display as its input.
@@ -160,7 +161,9 @@ theorem Cpaper_nonneg {γ : ℝ} (hγ : 1 ≤ γ) : 0 ≤ Cpaper γ := by
   positivity
 
 /-- **One call's display, in the named constant.**  `sum_kidE_le_paper_bound` restated with
-`Cpaper γ`; this is the per-call object that `cost_linear_of_nodes` consumes at every node. -/
+`Cpaper γ`; this is the per-call object that `cost_linear_of_nodes` consumes at every node.
+Vacuous as stated (`hnpos` is unsatisfiable; real-subtraction `n − 1`); the non-vacuous replacement is
+`Theorem41.display_of_roundDataLeaf_nat`. -/
 theorem display_of_roundData_nodes {k : ℕ} (tOf : Finset V → Finset E → ℕ)
     (RD : ∀ (P : Finset V) (E₀ : Finset E), CallOut.RoundData G P E₀ (Fin k) (tOf P E₀))
     (P : Finset V) (E₀ : Finset E)
@@ -367,8 +370,9 @@ theorem cost_linear_of_contraction_exists (S : Strategy G) (hS : Strategy.Wf S)
 /-- **`tOf`/`htd` cannot be indexed by the instance alone.**  If one global parameter map satisfied
 `htd` for *every* root's level chain, then a nonempty instance `E₀` with any child `X` would force
 `tOf X = γ·8` (as `X` sits at depth `1` of `E₀`'s chain) and `tOf X = γ·1` (as `X` is the depth-`0`
-instance of its own chain), so `γ = 0`.  Hence the paper's `t_c = γ(d−c+1)³` is per-call
-(level-stamped) bookkeeping: the round-data interface keeps it as data, and the display enters per
+instance of its own chain), so `γ = 0`.  Hence the paper's level-stamped `t = γd³` is per-call
+(chain index here: `t_c = γ(d−c+1)³`) bookkeeping: the round-data interface keeps it as data, and the
+display enters per
 call (`display_of_roundData_nodes`), not as a property of a strategy-wide function. -/
 theorem htd_all_roots_impossible (tOf : Finset V → Finset E → ℕ) (S : Strategy G)
     (hS : Strategy.Wf S) {γ : ℝ} (hγ : γ ≠ 0)

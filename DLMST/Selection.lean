@@ -27,11 +27,13 @@ group's lightest admissible edge could sit in either half, and the conclusion fa
 Second, `log(x+1) ≤ √x` (the bound quoted after Lemma 3.3) is true but needs a polynomial lower bound
 for `exp`; only the weaker `log(1+x) ≤ 2√x` is proved here, which changes no `O`-count.
 
-What is *not* formalised here is the cost of the recursion itself: the `O(m)` comparisons per level,
-the fact that the halves really do shrink by a factor of two (`[BFP+72]` median selection), and the
-accounting that the quota-1 searches run on disjoint inputs.  Only the *summed* bound that §3.2
-derives from them is checked.  Nor is the connection to the batch procedure: that the groups really
-are the neighbour classes of a vertex in a batch, and that a passed test is what `IsRep` records.
+What is *not* formalised here is the cost of the recursion itself: the `O(m)` comparisons per level
+and the fact that the halves really do shrink by a factor of two (`[BFP+72]` median selection).  The
+accounting that the quota-1 searches run on disjoint inputs is in `SelDisjoint.lean` (batch 265):
+fibers of the grouping are disjoint, so their sizes sum to at most the discarded half, which
+`Halving.hsearch` needs.  Only the *summed* bound that §3.2 derives from them is checked here.  Nor
+is the connection to the batch procedure: that the groups really are the neighbour classes of a
+vertex in a batch, and that a passed test is what `IsRep` records.
 -/
 
 namespace DLMST
